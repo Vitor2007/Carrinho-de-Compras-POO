@@ -290,3 +290,79 @@ void cadastrarCarrinho(vector<unique_ptr<Carrinho> >& carrinhos) {
 		cout << "Tipo invalido.\n";
 	}
 }
+
+int main() {
+	vector<unique_ptr<Carrinho> > carrinhos;
+
+	int opcao = -1;
+
+	cout << fixed << setprecision(2);
+
+	while (opcao != 0) {
+		cout << "\n===== CARRINHO DE COMPRAS =====\n"
+		     << "1 - Cadastrar carrinho\n"
+		     << "2 - Adicionar item\n"
+		     << "3 - Remover item\n"
+		     << "4 - Consultar total\n"
+		     << "5 - Aplicar desconto (premium)\n"
+		     << "6 - Exibir carrinho\n"
+		     << "7 - Exibir historico\n"
+		     << "0 - Sair\n"
+		     << "Opcao: ";
+
+		if (!(cin >> opcao))
+			break;
+
+		if (opcao == 1) {
+			cadastrarCarrinho(carrinhos);
+		}
+
+		else if (opcao >= 2 && opcao <= 7) {
+			Carrinho* c = pedirCarrinho(carrinhos);
+
+			if (!c)
+				continue;
+
+			if (opcao == 2) {
+				string nome = lerTexto("Nome do produto: ");
+				double preco = lerValor("Preco: ");
+				int qtd = lerInteiro("Quantidade: ");
+				c->adicionarItem(nome, preco, qtd);
+			}
+
+			else if (opcao == 3) {
+				string nome = lerTexto("Nome do produto: ");
+				c->removerItem(nome);
+			}
+
+			else if (opcao == 4) {
+				cout << "Total atual: R$ " << c->consultarTotal() << "\n";
+			}
+
+			else if (opcao == 5) {
+				IDesconto* d = dynamic_cast<IDesconto*>(c);
+
+				if (d)
+					d->aplicarDesconto();
+				else
+					cout << "Este carrinho nao possui desconto.\n";
+			}
+
+			else if (opcao == 6) {
+				c->exibirCarrinho();
+			}
+
+			else if (opcao == 7) {
+				c->exibirHistorico();
+			}
+		}
+
+		else if (opcao != 0) {
+			cout << "Opcao invalida.\n";
+		}
+	}
+
+	cout << "Encerrando\n";
+
+	return 0;
+}
