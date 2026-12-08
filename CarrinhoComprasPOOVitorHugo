@@ -75,3 +75,63 @@ protected:
 		cout << "Item adicionado com sucesso.\n";
 		return true;
 	}
+
+public:
+	Carrinho(const string& codigo, const string& cliente)
+		: codigo(codigo), cliente(cliente), total(0.0) {
+		registrar("Carrinho criado para " + cliente);
+	}
+
+	virtual ~Carrinho() {}
+
+	const string& getCodigo() const {
+		return codigo;
+	}
+
+	bool adicionarItem(const string& nome, double preco, int qtd) override = 0;
+
+	bool removerItem(const string& nome) override {
+		int pos = buscarItem(nome);
+
+		if (pos == -1) {
+			cout << "Produto nao encontrado no carrinho.\n";
+			registrar("Remocao de " + nome + " recusada (produto nao encontrado)");
+			return false;
+		}
+
+		total -= subtotais[pos];
+		if (total < 0)
+			total = 0;
+
+		nomes.erase(nomes.begin() + pos);
+		itens.erase(itens.begin() + pos);
+		subtotais.erase(subtotais.begin() + pos);
+
+		registrar("Item removido: " + nome);
+		cout << "Item removido com sucesso.\n";
+		return true;
+	}
+
+	double consultarTotal() const override {
+		return total;
+	}
+
+	void exibirCarrinho() const override {
+		cout << "Codigo : " << codigo << "\n"
+		     << "Cliente: " << cliente << "\n";
+
+		if (itens.empty())
+			cout << "Carrinho vazio.\n";
+		else
+			for (size_t i = 0; i < itens.size(); ++i)
+				cout << i + 1 << ". " << itens[i] << "\n";
+
+		cout << "Total  : " << moeda(total) << "\n";
+	}
+
+	void exibirHistorico() const {
+		cout << "--- Historico do carrinho " << codigo << " ---\n";
+		for (size_t i = 0; i < historico.size(); ++i)
+			cout << i + 1 << ". " << historico[i] << "\n";
+	}
+};
