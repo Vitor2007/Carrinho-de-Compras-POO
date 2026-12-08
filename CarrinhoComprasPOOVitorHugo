@@ -201,3 +201,92 @@ public:
 		cout << "Desconto: " << taxaDesconto << "%\n";
 	}
 };
+
+Carrinho* buscarCarrinho(const vector<unique_ptr<Carrinho> >& carrinhos,
+                         const string& codigo) {
+	for (size_t i = 0; i < carrinhos.size(); ++i)
+		if (carrinhos[i]->getCodigo() == codigo)
+			return carrinhos[i].get();
+
+	return nullptr;
+}
+
+Carrinho* pedirCarrinho(const vector<unique_ptr<Carrinho> >& carrinhos) {
+	string codigo;
+	cout << "Codigo do carrinho: ";
+	cin >> codigo;
+	Carrinho* c = buscarCarrinho(carrinhos, codigo);
+	if (!c)
+		cout << "Carrinho nao encontrado.\n";
+	return c;
+}
+
+double lerValor(const string& msg) {
+	double v;
+	cout << msg;
+	while (!(cin >> v)) {
+		cin.clear();
+		cin.ignore(numeric_limits<streamsize>::max(), '\n');
+		cout << "Entrada invalida. " << msg;
+	}
+	return v;
+}
+
+int lerInteiro(const string& msg) {
+	int v;
+	cout << msg;
+	while (!(cin >> v)) {
+		cin.clear();
+		cin.ignore(numeric_limits<streamsize>::max(), '\n');
+		cout << "Entrada invalida. " << msg;
+	}
+	return v;
+}
+
+string lerTexto(const string& msg) {
+	string texto;
+	cout << msg;
+	cin.ignore(numeric_limits<streamsize>::max(), '\n');
+	getline(cin, texto);
+	return texto;
+}
+
+void cadastrarCarrinho(vector<unique_ptr<Carrinho> >& carrinhos) {
+	int tipo;
+	string codigo;
+	cout << "Tipo (1 = Comum, 2 = Premium): ";
+	cin >> tipo;
+	cout << "Codigo do carrinho: ";
+	cin >> codigo;
+
+	if (buscarCarrinho(carrinhos, codigo)) {
+		cout << "Ja existe um carrinho com esse codigo.\n";
+		return;
+	}
+
+	string cliente = lerTexto("Cliente: ");
+
+	if (tipo == 1) {
+		int limite = lerInteiro("Limite de itens: ");
+		carrinhos.push_back(
+		    unique_ptr<Carrinho>(
+		        new CarrinhoComum(codigo, cliente, limite)
+		    )
+		);
+		cout << "Carrinho comum cadastrado!\n";
+	}
+
+	else if (tipo == 2) {
+		double taxa = lerValor("Taxa de desconto (%): ");
+		carrinhos.push_back(
+		    unique_ptr<Carrinho>(
+		        new CarrinhoPremium(codigo, cliente, taxa)
+		    )
+		);
+		cout << "Carrinho premium cadastrado!\n";
+	}
+
+	else {
+		cout << "Tipo invalido.\n";
+	}
+}
