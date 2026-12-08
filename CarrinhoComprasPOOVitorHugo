@@ -48,3 +48,30 @@ protected:
 				return (int)i;
 		return -1;
 	}
+
+	bool inserirItem(const string& nome, double preco, int qtd) {
+		if (nome.empty() || preco <= 0 || qtd <= 0) {
+			cout << "Dados do item invalidos.\n";
+			registrar("Adicao recusada (dados invalidos)");
+			return false;
+		}
+
+		if (buscarItem(nome) != -1) {
+			cout << "Esse produto ja esta no carrinho.\n";
+			registrar("Adicao de " + nome + " recusada (produto ja existe)");
+			return false;
+		}
+
+		char buf[32];
+		snprintf(buf, sizeof(buf), "%d", qtd);
+		double subtotal = preco * qtd;
+
+		nomes.push_back(nome);
+		itens.push_back(nome + " (" + string(buf) + " x " + moeda(preco) + ")");
+		subtotais.push_back(subtotal);
+		total += subtotal;
+
+		registrar("Item adicionado: " + nome + " - " + moeda(subtotal));
+		cout << "Item adicionado com sucesso.\n";
+		return true;
+	}
