@@ -160,3 +160,44 @@ public:
 		cout << "Limite : " << itens.size() << "/" << limiteItens << " itens\n";
 	}
 };
+
+class CarrinhoPremium : public Carrinho, public IDesconto {
+private:
+	double taxaDesconto;
+	bool descontoAplicado;
+
+public:
+	CarrinhoPremium(const string& codigo, const string& cliente, double taxa)
+		: Carrinho(codigo, cliente), taxaDesconto(taxa), descontoAplicado(false) {}
+
+	bool adicionarItem(const string& nome, double preco, int qtd) override {
+		return inserirItem(nome, preco, qtd);
+	}
+
+	void aplicarDesconto() override {
+		if (descontoAplicado) {
+			cout << "O desconto ja foi aplicado neste carrinho.\n";
+			registrar("Desconto recusado (ja aplicado)");
+			return;
+		}
+
+		if (total <= 0) {
+			cout << "Carrinho sem valor para aplicar desconto.\n";
+			registrar("Desconto recusado (carrinho vazio)");
+			return;
+		}
+
+		double desconto = total * taxaDesconto / 100.0;
+		total -= desconto;
+		descontoAplicado = true;
+
+		registrar("Desconto aplicado: -" + moeda(desconto));
+		cout << "Desconto aplicado: -" << moeda(desconto) << "\n";
+	}
+
+	void exibirCarrinho() const override {
+		cout << "Tipo   : Carrinho Premium\n";
+		Carrinho::exibirCarrinho();
+		cout << "Desconto: " << taxaDesconto << "%\n";
+	}
+};
