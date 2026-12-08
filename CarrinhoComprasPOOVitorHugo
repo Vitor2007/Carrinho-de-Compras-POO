@@ -135,3 +135,28 @@ public:
 			cout << i + 1 << ". " << historico[i] << "\n";
 	}
 };
+
+class CarrinhoComum : public Carrinho {
+private:
+	int limiteItens;
+
+public:
+	CarrinhoComum(const string& codigo, const string& cliente, int limite)
+		: Carrinho(codigo, cliente), limiteItens(limite) {}
+
+	bool adicionarItem(const string& nome, double preco, int qtd) override {
+		if ((int)itens.size() >= limiteItens) {
+			cout << "Limite de itens do carrinho comum atingido.\n";
+			registrar("Adicao de " + nome + " recusada (limite de itens)");
+			return false;
+		}
+
+		return inserirItem(nome, preco, qtd);
+	}
+
+	void exibirCarrinho() const override {
+		cout << "Tipo   : Carrinho Comum\n";
+		Carrinho::exibirCarrinho();
+		cout << "Limite : " << itens.size() << "/" << limiteItens << " itens\n";
+	}
+};
