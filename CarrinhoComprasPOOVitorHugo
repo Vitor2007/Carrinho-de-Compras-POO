@@ -1,11 +1,34 @@
+#include <cctype>
+#include <cerrno>
+#include <climits>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <iomanip>
-#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
 using namespace std;
+
+const double PRECO_MAXIMO = 1000000000.0;
+const int QTD_MAXIMA = 1000000;
+
+
+
+string minusculas(string s) {
+	for (size_t i = 0; i < s.size(); ++i)
+		s[i] = (char)tolower((unsigned char)s[i]);
+	return s;
+}
+
+string aparar(const string& s) {
+	size_t ini = 0, fim = s.size();
+	while (ini < fim && isspace((unsigned char)s[ini])) ++ini;
+	while (fim > ini && isspace((unsigned char)s[fim - 1])) --fim;
+	return s.substr(ini, fim - ini);
+}
+
 
 class IOperacoesCarrinho {
 public:
@@ -22,14 +45,21 @@ public:
 	virtual void aplicarDesconto() = 0;
 };
 
+
+
 class Carrinho : public IOperacoesCarrinho {
 protected:
+	struct Item {
+		string nome;
+		double preco;
+		int qtd;
+
+		double subtotal() const { return preco * qtd; }
+	};
+
 	string codigo;
 	string cliente;
-	double total;
-	vector<string> itens;
-	vector<string> nomes;
-	vector<double> subtotais;
+	vector<Item> itens;
 	vector<string> historico;
 
 	void registrar(const string& texto) {
@@ -42,15 +72,25 @@ protected:
 		return string(buf);
 	}
 
+	double totalBruto() const {
+		double soma = 0.0;
+		for (size_t i = 0; i < itens.size(); ++i)
+			soma += itens[i].subtotal();
+		return soma;
+	}
+
+
 	int buscarItem(const string& nome) const {
-		for (size_t i = 0; i < nomes.size(); ++i)
-			if (nomes[i] == nome)
+		string alvo = minusculas(nome);
+		for (size_t i = 0; i < itens.size(); ++i)
+			if (minusculas(itens[i].nome) == alvo)
 				return (int)i;
 		return -1;
 	}
 
 	bool inserirItem(const string& nome, double preco, int qtd) {
-		if (nome.empty() || preco <= 0 || qtd <= 0) {
+		if (nome.empty() || !isfinite(preco) || preco <= 0 || preco > PRECO_MAXIMO ||
+		    qtd <= 0 || qtd > QTD_MAXIMA) {
 			cout << "Dados do item invalidos.\n";
 			registrar("Adicao recusada (dados invalidos)");
 			return false;
@@ -62,23 +102,20 @@ protected:
 			return false;
 		}
 
-		char buf[32];
-		snprintf(buf, sizeof(buf), "%d", qtd);
-		double subtotal = preco * qtd;
+		Item item;
+		item.nome = nome;
+		item.preco = preco;
+		item.qtd = qtd;
+		itens.push_back(item);
 
-		nomes.push_back(nome);
-		itens.push_back(nome + " (" + string(buf) + " x " + moeda(preco) + ")");
-		subtotais.push_back(subtotal);
-		total += subtotal;
-
-		registrar("Item adicionado: " + nome + " - " + moeda(subtotal));
+		registrar("Item adicionado: " + nome + " - " + moeda(item.subtotal()));
 		cout << "Item adicionado com sucesso.\n";
 		return true;
 	}
 
 public:
 	Carrinho(const string& codigo, const string& cliente)
-		: codigo(codigo), cliente(cliente), total(0.0) {
+		: codigo(codigo), cliente(cliente) {
 		registrar("Carrinho criado para " + cliente);
 	}
 
@@ -86,6 +123,10 @@ public:
 
 	const string& getCodigo() const {
 		return codigo;
+	}
+
+	string totalFormatado() const {
+		return moeda(consultarTotal());
 	}
 
 	bool adicionarItem(const string& nome, double preco, int qtd) override = 0;
@@ -99,21 +140,16 @@ public:
 			return false;
 		}
 
-		total -= subtotais[pos];
-		if (total < 0)
-			total = 0;
-
-		nomes.erase(nomes.begin() + pos);
+		string nomeRemovido = itens[pos].nome;
 		itens.erase(itens.begin() + pos);
-		subtotais.erase(subtotais.begin() + pos);
 
-		registrar("Item removido: " + nome);
+		registrar("Item removido: " + nomeRemovido);
 		cout << "Item removido com sucesso.\n";
 		return true;
 	}
 
 	double consultarTotal() const override {
-		return total;
+		return totalBruto();
 	}
 
 	void exibirCarrinho() const override {
@@ -124,9 +160,10 @@ public:
 			cout << "Carrinho vazio.\n";
 		else
 			for (size_t i = 0; i < itens.size(); ++i)
-				cout << i + 1 << ". " << itens[i] << "\n";
+				cout << i + 1 << ". " << itens[i].nome
+				     << " (" << itens[i].qtd << " x " << moeda(itens[i].preco) << ")\n";
 
-		cout << "Total  : " << moeda(total) << "\n";
+		cout << "Total  : " << moeda(consultarTotal()) << "\n";
 	}
 
 	void exibirHistorico() const {
@@ -135,6 +172,8 @@ public:
 			cout << i + 1 << ". " << historico[i] << "\n";
 	}
 };
+
+
 
 class CarrinhoComum : public Carrinho {
 private:
@@ -146,8 +185,8 @@ public:
 
 	bool adicionarItem(const string& nome, double preco, int qtd) override {
 		if ((int)itens.size() >= limiteItens) {
-			cout << "Limite de itens do carrinho comum atingido.\n";
-			registrar("Adicao de " + nome + " recusada (limite de itens)");
+			cout << "Limite de produtos do carrinho comum atingido.\n";
+			registrar("Adicao de " + nome + " recusada (limite de produtos)");
 			return false;
 		}
 
@@ -157,9 +196,11 @@ public:
 	void exibirCarrinho() const override {
 		cout << "Tipo   : Carrinho Comum\n";
 		Carrinho::exibirCarrinho();
-		cout << "Limite : " << itens.size() << "/" << limiteItens << " itens\n";
+		cout << "Limite : " << itens.size() << "/" << limiteItens << " produtos\n";
 	}
 };
+
+
 
 class CarrinhoPremium : public Carrinho, public IDesconto {
 private:
@@ -171,7 +212,28 @@ public:
 		: Carrinho(codigo, cliente), taxaDesconto(taxa), descontoAplicado(false) {}
 
 	bool adicionarItem(const string& nome, double preco, int qtd) override {
+		if (descontoAplicado) {
+			cout << "Desconto ja aplicado: o carrinho nao aceita novos itens.\n";
+			registrar("Adicao de " + nome + " recusada (desconto ja aplicado)");
+			return false;
+		}
+
 		return inserirItem(nome, preco, qtd);
+	}
+
+	bool removerItem(const string& nome) override {
+		if (descontoAplicado) {
+			cout << "Desconto ja aplicado: o carrinho nao permite remover itens.\n";
+			registrar("Remocao de " + nome + " recusada (desconto ja aplicado)");
+			return false;
+		}
+
+		return Carrinho::removerItem(nome);
+	}
+
+	double consultarTotal() const override {
+		double bruto = totalBruto();
+		return descontoAplicado ? bruto * (1.0 - taxaDesconto / 100.0) : bruto;
 	}
 
 	void aplicarDesconto() override {
@@ -181,14 +243,15 @@ public:
 			return;
 		}
 
-		if (total <= 0) {
+		double bruto = totalBruto();
+
+		if (bruto <= 0) {
 			cout << "Carrinho sem valor para aplicar desconto.\n";
 			registrar("Desconto recusado (carrinho vazio)");
 			return;
 		}
 
-		double desconto = total * taxaDesconto / 100.0;
-		total -= desconto;
+		double desconto = bruto * taxaDesconto / 100.0;
 		descontoAplicado = true;
 
 		registrar("Desconto aplicado: -" + moeda(desconto));
@@ -198,9 +261,63 @@ public:
 	void exibirCarrinho() const override {
 		cout << "Tipo   : Carrinho Premium\n";
 		Carrinho::exibirCarrinho();
-		cout << "Desconto: " << taxaDesconto << "%\n";
+		cout << "Desconto: " << taxaDesconto << "% ("
+		     << (descontoAplicado ? "aplicado" : "nao aplicado") << ")\n";
 	}
 };
+
+
+string lerTexto(const string& msg) {
+	string texto;
+	cout << msg;
+	if (!getline(cin, texto)) {
+		cout << "\nEntrada encerrada.\n";
+		exit(0);
+	}
+	return aparar(texto);
+}
+
+
+double lerValor(const string& msg) {
+	while (true) {
+		string linha = lerTexto(msg);
+
+		for (size_t i = 0; i < linha.size(); ++i)
+			if (linha[i] == ',')
+				linha[i] = '.';
+
+		char* fim = nullptr;
+		double v = strtod(linha.c_str(), &fim);
+
+		while (*fim == ' ' || *fim == '\t')
+			++fim;
+
+		if (fim != linha.c_str() && *fim == '\0' && isfinite(v))
+			return v;
+
+		cout << "Entrada invalida.\n";
+	}
+}
+
+int lerInteiro(const string& msg) {
+	while (true) {
+		string linha = lerTexto(msg);
+		char* fim = nullptr;
+
+		errno = 0;
+		long v = strtol(linha.c_str(), &fim, 10);
+
+		while (*fim == ' ' || *fim == '\t')
+			++fim;
+
+		if (fim != linha.c_str() && *fim == '\0' && errno == 0 &&
+		    v >= INT_MIN && v <= INT_MAX)
+			return (int)v;
+
+		cout << "Entrada invalida.\n";
+	}
+}
+
 
 Carrinho* buscarCarrinho(const vector<unique_ptr<Carrinho> >& carrinhos,
                          const string& codigo) {
@@ -212,52 +329,27 @@ Carrinho* buscarCarrinho(const vector<unique_ptr<Carrinho> >& carrinhos,
 }
 
 Carrinho* pedirCarrinho(const vector<unique_ptr<Carrinho> >& carrinhos) {
-	string codigo;
-	cout << "Codigo do carrinho: ";
-	cin >> codigo;
+	string codigo = lerTexto("Codigo do carrinho: ");
 	Carrinho* c = buscarCarrinho(carrinhos, codigo);
 	if (!c)
 		cout << "Carrinho nao encontrado.\n";
 	return c;
 }
 
-double lerValor(const string& msg) {
-	double v;
-	cout << msg;
-	while (!(cin >> v)) {
-		cin.clear();
-		cin.ignore(numeric_limits<streamsize>::max(), '\n');
-		cout << "Entrada invalida. " << msg;
-	}
-	return v;
-}
-
-int lerInteiro(const string& msg) {
-	int v;
-	cout << msg;
-	while (!(cin >> v)) {
-		cin.clear();
-		cin.ignore(numeric_limits<streamsize>::max(), '\n');
-		cout << "Entrada invalida. " << msg;
-	}
-	return v;
-}
-
-string lerTexto(const string& msg) {
-	string texto;
-	cout << msg;
-	cin.ignore(numeric_limits<streamsize>::max(), '\n');
-	getline(cin, texto);
-	return texto;
-}
-
 void cadastrarCarrinho(vector<unique_ptr<Carrinho> >& carrinhos) {
-	int tipo;
-	string codigo;
-	cout << "Tipo (1 = Comum, 2 = Premium): ";
-	cin >> tipo;
-	cout << "Codigo do carrinho: ";
-	cin >> codigo;
+	int tipo = lerInteiro("Tipo (1 = Comum, 2 = Premium): ");
+
+	if (tipo != 1 && tipo != 2) {
+		cout << "Tipo invalido.\n";
+		return;
+	}
+
+	string codigo = lerTexto("Codigo do carrinho: ");
+
+	if (codigo.empty()) {
+		cout << "Codigo invalido.\n";
+		return;
+	}
 
 	if (buscarCarrinho(carrinhos, codigo)) {
 		cout << "Ja existe um carrinho com esse codigo.\n";
@@ -266,28 +358,34 @@ void cadastrarCarrinho(vector<unique_ptr<Carrinho> >& carrinhos) {
 
 	string cliente = lerTexto("Cliente: ");
 
+	if (cliente.empty()) {
+		cout << "Cliente invalido.\n";
+		return;
+	}
+
 	if (tipo == 1) {
-		int limite = lerInteiro("Limite de itens: ");
+		int limite = lerInteiro("Limite de produtos: ");
+
+		if (limite <= 0) {
+			cout << "O limite deve ser maior que zero.\n";
+			return;
+		}
+
 		carrinhos.push_back(
-		    unique_ptr<Carrinho>(
-		        new CarrinhoComum(codigo, cliente, limite)
-		    )
-		);
+		    unique_ptr<Carrinho>(new CarrinhoComum(codigo, cliente, limite)));
 		cout << "Carrinho comum cadastrado!\n";
 	}
-
-	else if (tipo == 2) {
-		double taxa = lerValor("Taxa de desconto (%): ");
-		carrinhos.push_back(
-		    unique_ptr<Carrinho>(
-		        new CarrinhoPremium(codigo, cliente, taxa)
-		    )
-		);
-		cout << "Carrinho premium cadastrado!\n";
-	}
-
 	else {
-		cout << "Tipo invalido.\n";
+		double taxa = lerValor("Taxa de desconto (%): ");
+
+		if (taxa < 0 || taxa > 100) {
+			cout << "A taxa deve estar entre 0 e 100.\n";
+			return;
+		}
+
+		carrinhos.push_back(
+		    unique_ptr<Carrinho>(new CarrinhoPremium(codigo, cliente, taxa)));
+		cout << "Carrinho premium cadastrado!\n";
 	}
 }
 
@@ -307,16 +405,13 @@ int main() {
 		     << "5 - Aplicar desconto (premium)\n"
 		     << "6 - Exibir carrinho\n"
 		     << "7 - Exibir historico\n"
-		     << "0 - Sair\n"
-		     << "Opcao: ";
+		     << "0 - Sair\n";
 
-		if (!(cin >> opcao))
-			break;
+		opcao = lerInteiro("Opcao: ");
 
 		if (opcao == 1) {
 			cadastrarCarrinho(carrinhos);
 		}
-
 		else if (opcao >= 2 && opcao <= 7) {
 			Carrinho* c = pedirCarrinho(carrinhos);
 
@@ -329,16 +424,13 @@ int main() {
 				int qtd = lerInteiro("Quantidade: ");
 				c->adicionarItem(nome, preco, qtd);
 			}
-
 			else if (opcao == 3) {
 				string nome = lerTexto("Nome do produto: ");
 				c->removerItem(nome);
 			}
-
 			else if (opcao == 4) {
-				cout << "Total atual: R$ " << c->consultarTotal() << "\n";
+				cout << "Total atual: " << c->totalFormatado() << "\n";
 			}
-
 			else if (opcao == 5) {
 				IDesconto* d = dynamic_cast<IDesconto*>(c);
 
@@ -347,16 +439,13 @@ int main() {
 				else
 					cout << "Este carrinho nao possui desconto.\n";
 			}
-
 			else if (opcao == 6) {
 				c->exibirCarrinho();
 			}
-
 			else if (opcao == 7) {
 				c->exibirHistorico();
 			}
 		}
-
 		else if (opcao != 0) {
 			cout << "Opcao invalida.\n";
 		}
